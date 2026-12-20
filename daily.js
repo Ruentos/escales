@@ -9,30 +9,30 @@ const topics=[
   ['La ville de demain','défendre la transformation d’une rue commerçante en zone piétonne','Qui doit décider du futur d’un quartier ?','The consultation was open to everyone who could attend at ten on a Tuesday morning.','Shopkeepers welcomed the extra foot traffic but wondered where deliveries would go.']
 ]
 const stages=[
-  [5,'Réveiller tes réflexes'],[5,'Expressions en situation'],[5,'Grammaire à voix haute'],[15,'Conversation libre'],
-  [10,'Écoute et sous-entendus'],[10,'Défendre l’avis opposé'],[10,'Écrire avec précision'],
+  [3,'Réveiller tes réflexes'],[3,'Expressions en situation'],[3,'Grammaire à voix haute'],[6,'Conversation libre'],
+  [5,'Écoute et sous-entendus'],[5,'Défendre l’avis opposé'],[5,'Écrire avec précision'],
   [15,'Lecture croisée'],[15,'Négociation sous pression'],[15,'Changer de registre'],[15,'Synthèse et restitution']
 ]
-const targets=[30,60,120]
+const blockEnds=[4,7,8,9,10,11]
 const checkpoints={
   C1:['Parler trois minutes sans script et reformuler quand un mot manque','Repérer un sous-entendu et expliquer ce qui le révèle','Défendre une idée puis répondre à deux objections imprévues','Écrire un texte structuré et le corriger après relecture'],
   C2:['Nuancer une position sans perdre le fil sous les interruptions','Restituer fidèlement l’ironie et les réserves de deux sources','Passer du registre familier au registre diplomatique en gardant le sens','Synthétiser deux avis contradictoires dans un texte précis et fluide']
 }
 function stageName(){return data.aim||'C1'}
-function dayPlan(){
-  if(lang!=='en')return beginnerPlan()
+function dayPlan(advance=false){
+  if(lang!=='en')return beginnerPlan(advance)
   const date=today()
-  if(data.daily?.date!==date){
+  if(advance||data.daily?.date!==date){
     if(data.daily){
       data.journal??={}
-      data.journal[data.daily.date]=data.daily
+      data.journal[data.daily.date+"-"+data.daily.cycle]=data.daily
     }
     const cycle=(data.daily?.cycle??-1)+1
     const last=data.daily
     const finished=last?.step>=4
     const revising=last?.revision!=null||(last?.lesson===totalDays-1&&finished)
     const next=last?.lesson==null?0:last.lesson+(finished?1:0)
-    data.daily={date,cycle,goal:30,step:0,elapsed:0,notes:{}}
+    data.daily={date,cycle,goal:15,shortSession:true,step:0,elapsed:0,notes:{}}
     if(revising){
       const turn=last.revision==null?0:last.revision+Number(finished)
       const marked=(data.toRecall||[]).filter(longCourse)
@@ -51,17 +51,30 @@ function dayPlan(){
 }
 const minutesAt=n=>stages.slice(0,n).reduce((sum,s)=>sum+s[0],0)
 const theme=d=>d.lesson==null?topics[d.cycle%topics.length]:longCourse(d.lesson)?chapters[chapterOf(d.lesson)].topic:lessons[unitOf(d)].topic
-function durationPicker(d){
-  return '<div class="durations" aria-label="Durée du jour">'+targets.map((m,i)=>
-    `<button aria-pressed="${d.goal===m}" onclick="setDuration(${m})">${['30 min','1 h','2 h'][i]}</button>`).join('')+'</div>'
+function sessionPlan(){
+  const d=dayPlan()
+  if(!d.shortSession){
+    d.goal=minutesAt(blockEnds.find(end=>end>=d.step)||11)
+    d.shortSession=true
+    save()
+  }
+  return d
 }
-function setDuration(m){
-  dayPlan().goal=m
-  save()
-  home()
+function durationPicker(d){
+  const block=blockEnds.findIndex(end=>d.step<=end&&minutesAt(end)>=d.goal)
+  return '<p>15 min · Séance '+(block+1)+' sur ce thème</p>'
+}
+function nextSessionButtons(d){
+  return button('Enchaîner 15 min · séance suivante →','nextLesson()','primary')+
+    (d.step<stages.length?button('Approfondir ce thème · 15 min','extendDay()'):'')
+}
+function nextLesson(){
+  if(dayPlan().step<4)return home()
+  dayPlan(true)
+  dailyStep()
 }
 function dailyHome(){
-  const d=dayPlan(),done=minutesAt(d.step),finished=done>=d.goal
+  const d=sessionPlan(),done=minutesAt(d.step),finished=done>=d.goal
   const m=monthOf(d.lesson),advancedDay=longCourse(d.lesson)
   return `<header><small>${advancedDay?pathMonths[m][0]:'CAP '+stageName()} · MOIS ${(m||0)+1}/6</small>${button('Mes étapes','milestones()')}</header>
     <h2>${theme(d)[0]}</h2>
@@ -69,9 +82,9 @@ function dailyHome(){
     ${durationPicker(d)}
     <progress class="track" aria-label="Programme validé" value="${Math.min(done,d.goal)}" max="${d.goal}"></progress>
     <p>${d.step} / ${Math.max(d.step,stages.filter((_,i)=>minutesAt(i)<d.goal).length)} activités · ${Math.floor(((d.tracked||0)+d.elapsed)/60000)} min chronométrées</p>
-    ${finished?'<h2>Programme terminé !</h2>':button((d.step||d.elapsed?'Reprendre':'Commencer')+' · '+stages[d.step][1]+' →','dailyStep()','primary')}
-    ${finished&&done<120?button('Continuer jusqu’à '+(done<60?'1 h':'2 h')+' →','extendDay()','primary'):''}
-    <details><summary>Programme du jour</summary>${stages.map(([m,label],i)=>minutesAt(i)<d.goal?`<p class="agenda">${i<d.step?'✓ ':''}${label}<span>${m} min</span></p>`:'').join('')}</details>
+    ${finished?'<h2>Séance terminée !</h2>':button((d.step||d.elapsed?'Reprendre':'Commencer')+' · '+stages[d.step][1]+' →','dailyStep()','primary')}
+    ${finished?nextSessionButtons(d):''}
+    <details><summary>Activités du thème</summary>${stages.map(([m,label],i)=>minutesAt(i)<d.goal?`<p class="agenda">${i<d.step?'✓ ':''}${label}<span>${m} min</span></p>`:'').join('')}</details>
     ${d.step>=4&&d.revision==null&&d.lesson%28===27?monthlyReview(d):''}
     ${button(icon('book')+'Explorer les 6 mois','monthMenu()')}`
 }
@@ -100,7 +113,7 @@ function journal(){
 }
 function extendDay(){
   const d=dayPlan()
-  d.goal=minutesAt(d.step)<60?60:120
+  d.goal=minutesAt(d.step)+15
   save()
   dailyStep()
 }
@@ -134,7 +147,7 @@ function leaveDay(){pauseDay();activeDay=null}
 function updateClock(){
   const d=activeDay
   if(!d)return
-  const remain=Math.ceil((stages[d.step][0]*60000-clockValue(d))/1000)
+  const remain=Math.max(0,Math.ceil((stages[d.step][0]*60000-clockValue(d))/1000))
   if(!remain){pauseDay()}
   document.querySelector('#clock').textContent=String(Math.floor(remain/60)).padStart(2,'0')+':'+String(remain%60).padStart(2,'0')
   const control=document.querySelector('#toggle')
@@ -159,7 +172,7 @@ function finishDayStep(){
   if(!data.days.includes(d.date))data.days.push(d.date)
   if(d.notes['report'+(d.step-1)]?.trim())data.notes=d.notes['report'+(d.step-1)].trim()
   save()
-  if(d.date!==today()||[30,60,120].includes(minutesAt(d.step)))home()
+  if(d.date!==today()||blockEnds.includes(d.step))home()
   else dailyStep()
 }
 window.addEventListener('pagehide',pauseDay)
@@ -245,7 +258,7 @@ function dailyStep(){
     task='<p>Écoute deux fois. Résume le sous-entendu en anglais, puis imite le rythme de la réplique. Change de voix si ton appareil le permet.</p>'+dailyCards([base+8])+button('Choisir la voix','voicesMenu()')+recordControls()
   }else{
     const instructions={
-      6:'Rédige un avis de '+(stretch?'130 à 160':'80 à 100')+' mots. Donne un exemple et anticipe une objection.',
+      6:'Rédige un avis de '+(stretch?'60 à 80':'35 à 50')+' mots. Donne un exemple et anticipe une objection.',
       7:'Compare les deux points de vue. Explique ce que chaque auteur laisse entendre puis résume leur désaccord en anglais.',
       9:'Réécris ton avis pour un ami puis pour un comité. Garde la même position et change le ton, les verbes et le degré de certitude.'
     }

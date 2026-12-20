@@ -1,4 +1,4 @@
-const version='escales-shell-1'
+const version='escales-shell-2'
 const audio='escales-voice-1'
 const files=['./','index.html','manifest.webmanifest','style.css','icon-192.png','icon-512.png','londres.png',
   'scenes.js','advanced.js','items.js','placement.js','sessions.js','course.js','transfer.js','months.js',

@@ -18,12 +18,12 @@ function beginnerUnit(n){
 function hear(n,side,slow=false){
   say(beginnerUnit(n).text[side],slow ? .69 : .92,'debut/'+lang+'/'+(2*n+side)+'.mp3')
 }
-function beginnerPlan(){
-  if(data.daily?.date===today())return data.daily
+function beginnerPlan(advance=false){
+  if(!advance&&data.daily?.date===today())return data.daily
   const last=data.daily
   if(last){
     data.journal??={}
-    data.journal[last.date]=last
+    data.journal[last.date+"-"+last.cycle]=last
   }
   const done=last?.step>=4
   const cycle=(last?.cycle??-1)+1
@@ -31,12 +31,12 @@ function beginnerPlan(){
   const revision=!!last?.revision||next>=168
   const weak=data.toRecall||[]
   const lesson=revision&&done?(weak.length?weak[cycle%weak.length]:cycle*23%168):next
-  data.daily={date:today(),cycle,lesson,revision,goal:30,step:0,elapsed:0,notes:{}}
+  data.daily={date:today(),cycle,lesson,revision,goal:15,shortSession:true,step:0,elapsed:0,notes:{}}
   save()
   return data.daily
 }
 function beginnerHome(){
-  const d=dayPlan(),n=d.lesson,month=monthOf(n),done=minutesAt(d.step),finished=done>=d.goal
+  const d=sessionPlan(),n=d.lesson,month=monthOf(n),done=minutesAt(d.step),finished=done>=d.goal
   const [name,level,objective]=beginnerMonths[month]
   render(`<header><strong>${icon('plane')}Escales</strong>${button(courses[lang].name+' ⌄','languages()')}</header>
     <div class="art inside"></div>
@@ -47,9 +47,9 @@ function beginnerHome(){
     <progress class="track" aria-label="Programme validé" value="${Math.min(done,d.goal)}" max="${d.goal}"></progress>
     <p>${d.step} activités terminées · ${Math.floor(((d.tracked||0)+d.elapsed)/60000)} min chronométrées</p>
     ${finished?(lang==='it'?'<h2>Complimenti!</h2>':'<h2>¡Bravo!</h2>'):button((d.step||d.elapsed?'Reprendre':'Commencer')+' · '+beginnerStages[d.step]+' →','dailyStep()','primary')}
-    ${finished&&done<120?button('Continuer jusqu’à '+(done<60?'1 h':'2 h')+' →','extendDay()','primary'):''}
+    ${finished?nextSessionButtons(d):''}
     ${d.step>=4&&!d.revision&&n%28===27?`<section class="panel"><h2>Bilan du mois</h2><p>${objective}</p>${recordControls()}${['Avec de l’aide','Seul, avec des hésitations','À l’aise sans notes'].map((t,j)=>button((d.rating===j?'✓ ':'')+t,'rateMonth('+j+')')).join('')}</section>`:''}
-    <details><summary>Programme du jour</summary>${beginnerStages.map((label,i)=>minutesAt(i)<d.goal?`<p class="agenda">${i<d.step?'✓ ':''}${label}<span>${stages[i][0]} min</span></p>`:'').join('')}</details>
+    <details><summary>Activités du thème</summary>${beginnerStages.map((label,i)=>minutesAt(i)<d.goal?`<p class="agenda">${i<d.step?'✓ ':''}${label}<span>${stages[i][0]} min</span></p>`:'').join('')}</details>
     ${button(icon('book')+'Explorer les 6 mois','beginnerMenu()')}`,'home')
 }
 function beginnerMenu(){

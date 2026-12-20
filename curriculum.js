@@ -164,7 +164,7 @@ function monthTask(d){
       ${voiceTask(d)}`
   }
   const assignment={
-    6:['Rédige une réponse personnelle','Formule une objection argumentée','Défends la position opposée','Écris une conclusion qui rapproche les deux camps'][week]+'. Vise '+[0,80,100,120,140,160][m]+' mots.',
+    6:['Rédige une réponse personnelle','Formule une objection argumentée','Défends la position opposée','Écris une conclusion qui rapproche les deux camps'][week]+'. Vise '+[0,35,40,50,60,70][m]+' mots.',
     7:'Identifie le présupposé de chaque témoignage. Résume leur désaccord sans prendre parti, puis propose une question qui permettrait de le trancher.',
     9:['Réécris ton avis pour un ami puis un responsable.','Transforme un refus direct en deux contre-propositions.','Passe d’un commentaire personnel à une note factuelle.','Réécris ton avis au second degré, puis lève toute ambiguïté.','Prépare un discours public puis une remarque confidentielle, sans changer les faits.'][m-1]
   }
